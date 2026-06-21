@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orbit Arena - Multiplayer LAN Shooter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=5">
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <!-- The WebGL Canvas Container -->
+    <div id="game-container"></div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer">
+        
+        <!-- Connection Status & Latency -->
+        <div id="connection-status" class="glass-panel">
+            <span class="status-indicator online"></span>
+            <span id="connection-text">Соединение...</span>
+            <span id="ping-text">-- ms</span>
+        </div>
+
+        <!-- Elimination Feed -->
+        <div id="kill-feed"></div>
+
+        <!-- Main Menu -->
+        <div id="main-menu" class="glass-panel active">
+            <h1 class="logo">ORBIT<span>ARENA</span></h1>
+            <p class="tagline">Сетевой 3D/2D аренный шутер</p>
+            
+            <div class="menu-form">
+                <!-- Game Mode Selection -->
+                <div class="input-group">
+                    <label>Режим игры</label>
+                    <div class="mode-cards">
+                        <div class="mode-card active" data-mode="3D">
+                            <span class="mode-icon">🎯</span>
+                            <span class="mode-title">3D SHOOTER</span>
+                            <span class="mode-desc">Вид от 3-го лица, прицел мышкой</span>
+                        </div>
+                        <div class="mode-card" data-mode="2D">
+                            <span class="mode-icon">🔲</span>
+                            <span class="mode-title">2D ARENA</span>
+                            <span class="mode-desc">Вид сверху, курсор наводит</span>
+                        </div>
+                    </div>
+                </div>
+
+                
+                <div class="input-group">
+                    <label for="nickname">Ваш никнейм</label>
+                    <input type="text" id="nickname" maxlength="15" placeholder="Игрок" autocomplete="off">
+                </div>
+                <div class="input-group">
+                    <label for="sensitivity">Чувствительность мыши: <span id="sens-val">1.0</span></label>
+                    <input type="range" id="sensitivity" min="0.1" max="3.0" step="0.1" value="1.0">
+                </div>
+
+                <div class="input-group">
+                    <label>Выберите ваш цвет</label>
+                    <div class="color-picker-grid">
+                        <button type="button" class="color-btn active" style="--btn-color: #ff0055" data-color="#ff0055"></button>
+                        <button type="button" class="color-btn" style="--btn-color: #00ffcc" data-color="#00ffcc"></button>
+                        <button type="button" class="color-btn" style="--btn-color: #ffcc00" data-color="#ffcc00"></button>
+                        <button type="button" class="color-btn" style="--btn-color: #cc00ff" data-color="#cc00ff"></button>
+                        <button type="button" class="color-btn" style="--btn-color: #33ff00" data-color="#33ff00"></button>
+                        <button type="button" class="color-btn" style="--btn-color: #ff5500" data-color="#ff5500"></button>
+                        <button type="button" class="color-btn" style="--btn-color: #0066ff" data-color="#0066ff"></button>
+                        <button type="button" class="color-btn" style="--btn-color: #ff00aa" data-color="#ff00aa"></button>
+                    </div>
+                </div>
+
+                <!-- Rooms Selection Panel -->
+                <div class="input-group">
+                    <label>Игровые комнаты</label>
+                    <div class="rooms-container" style="background: rgba(0, 0, 0, 0.2); border: 1px solid var(--panel-border); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+                        <div class="rooms-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 6px;">
+                            <span style="font-size: 11px; font-weight: 800; color: var(--text-dim); text-transform: uppercase;">Доступные комнаты</span>
+                            <button type="button" id="refresh-rooms-btn" class="icon-btn" style="background:none; border:none; cursor:pointer;" title="Обновить">🔄</button>
+                        </div>
+                        <div id="rooms-list" class="rooms-list-scroll">
+                            <div class="no-rooms-msg">Нет активных комнат. Создайте первую!</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Room Creator Section -->
+                <div class="room-creator-box" style="margin-top: 5px;">
+                    <h3>Создать новую комнату</h3>
+                    <div class="form-row">
+                        <input type="text" id="new-room-name" maxlength="15" placeholder="Название комнаты" autocomplete="off">
+                        <select id="new-room-mode">
+                            <option value="arena">Арена (Классический бой)</option>
+                            <option value="dbd">Dead by Daylight (Маньяк)</option>
+                        </select>
+                    </div>
+                    <button type="button" id="create-room-btn" class="glow-btn small-btn" style="width: 100%; margin-top: 10px;">Создать и войти</button>
+                </div>
+            </div>
+            
+            <div class="controls-guide">
+                <h3>Управление</h3>
+                <div class="keys-grid">
+                    <div class="key-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Движение (относительно камеры в 3D)</span></div>
+                    <div class="key-item"><kbd>ЛКМ</kbd><span>Стрельба / Удар (Маньяк)</span></div>
+                    <div class="key-item"><kbd>R</kbd><span>Перезарядка (долгая!)</span></div>
+                    <div class="key-item"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd><span>Смена оружия</span></div>
+                    <div class="key-item"><kbd>E</kbd><span>Взаимодействие (Починка / Палетка / Крюк)</span></div>
+                    <div class="key-item"><kbd>Q</kbd><span>Фонарик (Выживший) / Ярость (Маньяк)</span></div>
+                    <div class="key-item"><kbd>Space</kbd><span>Аптечка (Выживший) / Чтение аур (Маньяк)</span></div>
+                    <div class="key-item"><kbd>C</kbd> / <kbd>Ctrl</kbd><span>Присесть (Выживший)</span></div>
+                    <div class="key-item"><kbd>Shift</kbd><span>Бег (Выживший)</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Room Lobby Screen -->
+        <div id="room-lobby" class="glass-panel hidden">
+            <h2 id="lobby-room-name">Комната: <span>--</span></h2>
+            <div class="lobby-mode-tag" id="lobby-room-mode">Режим: --</div>
+
+            <div class="lobby-grid">
+                <!-- Players in Room List -->
+                <div class="lobby-players-section">
+                    <h3>Игроки в лобби</h3>
+                    <div id="lobby-players-list">
+                        <!-- Dynamic lobby player rows -->
+                    </div>
+                </div>
+
+                <!-- DBD Role Choice Section -->
+                <div class="lobby-roles-section" id="lobby-dbd-roles">
+                    <h3>Выбор роли</h3>
+                    <div class="role-cards">
+                        <div class="role-card active" data-role="survivor">
+                            <span class="role-icon">🏃</span>
+                            <span class="role-title">ВЫЖИВШИЙ</span>
+                            <span class="role-desc">Чините генераторы (E), прячьтесь, используйте фонарик (Q) и аптечку (Space), скидывайте палетки (E) чтобы сбежать!</span>
+                        </div>
+                        <div class="role-card" data-role="killer">
+                            <span class="role-icon">🪓</span>
+                            <span class="role-title">МАНЬЯК</span>
+                            <span class="role-desc">Бьёте ЛКМ (2 удара = лежит), несёте жертв на крюки (E). Ярость (Q), Чтение аур (Space). Ломайте палетки (E)!</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lobby-actions">
+                <button id="lobby-ready-btn" class="glow-btn ready-btn">ГОТОВ</button>
+                <button id="lobby-leave-btn" class="glow-btn leave-btn secondary-btn">Выйти</button>
+            </div>
+        </div>
+
+        <!-- Skill Check QTE (centered, separate overlay) -->
+        <div id="skill-check-container" class="hidden">
+            <div class="skill-check-ring">
+                <svg viewBox="0 0 100 100" class="skill-check-svg">
+                    <circle class="sc-bg" cx="50" cy="50" r="40" />
+                    <circle class="sc-target-zone" cx="50" cy="50" r="40" id="sc-target-circle" />
+                    <circle class="sc-great-zone" cx="50" cy="50" r="40" id="sc-great-circle" />
+                    <circle class="sc-pointer" cx="50" cy="50" r="40" id="sc-pointer-circle" />
+                </svg>
+                <div class="skill-check-center">
+                    <span class="sc-key-prompt">SPACE</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- HUD (Visible while playing) -->
+        <div id="hud" class="hidden">
+            <!-- DBD Game Information Panel (Top Left) -->
+            <div id="dbd-match-info" class="glass-panel hidden">
+                <div class="info-row">
+                    <span class="info-icon">⚙️</span>
+                    <span class="info-label">ГЕНЕРАТОРЫ:</span>
+                    <span id="dbd-gens-left" class="info-value">5 / 5</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-icon">🚪</span>
+                    <span class="info-label">ВОРОТА:</span>
+                    <span id="dbd-gates-status" class="info-value">Блокированы</span>
+                </div>
+            </div>
+
+            <!-- DBD Survivors Status list (Left side stacked) -->
+            <div id="dbd-survivors-panel" class="glass-panel hidden">
+                <!-- Dynamic status rows -->
+            </div>
+
+            <!-- In-Game Controls Legend (Bottom Right) -->
+            <div id="controls-legend" class="glass-panel hidden">
+                <div class="legend-title">УПРАВЛЕНИЕ</div>
+                <div id="controls-legend-content">
+                    <!-- Dynamically filled based on role -->
+                </div>
+            </div>
+
+            <!-- Contextual Interaction Prompt (Center bottom) -->
+            <div id="interact-prompt" class="hidden">
+                <span id="interact-prompt-text">Нажмите E: Починка генератора</span>
+            </div>
+
+            <!-- Health and Shield Bar -->
+            <div id="stats-panel" class="glass-panel">
+                <div class="stat-row">
+                    <span class="stat-label">ЗДОРОВЬЕ <span id="heal-indicator" class="hidden" style="color: #00ff66; margin-left: 10px; text-shadow: 0 0 5px #00ff66;">+РЕГЕН</span></span>
+                    <div class="progress-bar-container">
+                        <div id="health-bar" class="progress-bar health" style="width: 100%"></div>
+                        <span id="health-text" class="bar-text">100 / 100</span>
+                    </div>
+                </div>
+                <div class="stat-row">
+                    <span class="stat-label">ЩИТ</span>
+                    <div class="progress-bar-container">
+                        <div id="shield-bar" class="progress-bar shield" style="width: 0%"></div>
+                        <span id="shield-text" class="bar-text">0 / 50</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Weapons Inventory & Ammo Panel -->
+            <div id="weapons-panel" class="glass-panel">
+                <span class="panel-title" style="font-size: 11px; font-weight: 800; color: var(--text-dim); font-family: var(--font-heading); margin-bottom: 5px; display: block;">ОРУЖИЕ</span>
+                <div class="weapon-slots">
+                    <div id="w-slot-blaster" class="weapon-slot active" data-weapon="blaster">
+                        <span class="slot-num">1</span>
+                        <div class="slot-info">
+                            <span class="w-name">БЛАСТЕР</span>
+                            <span class="w-ammo" id="ammo-blaster">15 | 25</span>
+                        </div>
+                        <div class="reload-bar-container hidden" id="reload-bar-blaster">
+                            <div class="reload-bar-fill"></div>
+                        </div>
+                    </div>
+                    <div id="w-slot-shotgun" class="weapon-slot" data-weapon="shotgun">
+                        <span class="slot-num">2</span>
+                        <div class="slot-info">
+                            <span class="w-name">ДРОБОВИК</span>
+                            <span class="w-ammo" id="ammo-shotgun">4 | 4</span>
+                        </div>
+                        <div class="reload-bar-container hidden" id="reload-bar-shotgun">
+                            <div class="reload-bar-fill"></div>
+                        </div>
+                    </div>
+                    <div id="w-slot-launcher" class="weapon-slot" data-weapon="launcher">
+                        <span class="slot-num">3</span>
+                        <div class="slot-info">
+                            <span class="w-name">ПЛАЗМОМЁТ</span>
+                            <span class="w-ammo" id="ammo-launcher">2 | 1</span>
+                        </div>
+                        <div class="reload-bar-container hidden" id="reload-bar-launcher">
+                            <div class="reload-bar-fill"></div>
+                        </div>
+                    </div>
+                    <div id="w-slot-exo-minigun" class="weapon-slot" data-weapon="exo_minigun" style="display: none;">
+                        <span class="slot-num">4</span>
+                        <div class="slot-info">
+                            <span class="w-name">ЭКЗО-МИНИГАН</span>
+                            <span class="w-ammo" id="ammo-exo_minigun">500 | 0</span>
+                        </div>
+                        <div class="reload-bar-container hidden" id="reload-bar-exo_minigun">
+                            <div class="reload-bar-fill"></div>
+                        </div>
+                    </div>
+                    <div id="w-slot-exo-rocket" class="weapon-slot" data-weapon="exo_rocket" style="display: none;">
+                        <span class="slot-num">5</span>
+                        <div class="slot-info">
+                            <span class="w-name">ЭКЗО-РАКЕТА</span>
+                            <span class="w-ammo" id="ammo-exo_rocket">4 | 0</span>
+                        </div>
+                        <div class="reload-bar-container hidden" id="reload-bar-exo_rocket">
+                            <div class="reload-bar-fill"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Abilities Cooldowns Panel -->
+            <div id="abilities-panel" class="glass-panel">
+                <div class="ability-slot" id="ab-syringe" title="Кружка чая (Q)">
+                    <span class="ab-key">Q</span>
+                    <span class="ab-icon">☕</span>
+                    <div class="ab-cooldown hidden" id="cooldown-syringe">25</div>
+                </div>
+                <div class="ability-slot" id="ab-dash" title="Рывок (Пробел)">
+                    <span class="ab-key">⎵</span>
+                    <span class="ab-icon">⚡</span>
+                    <div class="ab-cooldown hidden" id="cooldown-dash">4</div>
+                </div>
+            </div>
+
+            <!-- 2D Sub-mode Toggle (only shown in 2D mode) -->
+            <div id="camera-controls-2d" class="glass-panel hidden">
+                <span class="camera-title">2D ВИД:</span>
+                <div class="cam-btn-group">
+                    <button id="cam-2d-tilt" class="cam-btn active" title="Brawl Stars">BS</button>
+                    <button id="cam-2d-flat" class="cam-btn" title="Top-Down 90°">90°</button>
+                </div>
+            </div>
+
+            <!-- Scoreboard (Top list) -->
+            <div id="scoreboard" class="glass-panel">
+                <h3>ТАБЛИЦА ЛИДЕРОВ</h3>
+                <div id="score-list">
+                    <!-- Dynamic score rows go here -->
+                </div>
+            </div>
+
+            <!-- Crosshair (only active in 3D mode) -->
+            <div id="crosshair" class="hidden"></div>
+            
+            <!-- Reload HUD indicator (center screen) -->
+            <div id="reload-hud" class="hidden">
+                <svg viewBox="0 0 44 44" class="reload-ring-svg">
+                    <circle class="reload-ring-bg" cx="22" cy="22" r="18" />
+                    <circle class="reload-ring-fill" cx="22" cy="22" r="18" id="reload-ring-progress" />
+                </svg>
+                <span class="reload-label">ПЕРЕЗАРЯДКА</span>
+            </div>
+
+            <!-- Instructions overlay (disappears after action) -->
+            <div id="pointer-lock-prompt" class="hidden">
+                Кликните по экрану для захвата мыши и управления персонажем
+            </div>
+        </div>
+
+        <!-- Chat Overlay -->
+        <div id="chat-panel" class="glass-panel hidden">
+            <div id="chat-messages"></div>
+            <input type="text" id="chat-input" placeholder="Нажмите Enter для отправки..." autocomplete="off">
+        </div>
+
+        <!-- Game Over / Respawn Screen -->
+        <div id="respawn-screen" class="glass-panel hidden">
+            <h2>ВЫ УНИЧТОЖЕНЫ</h2>
+            <p>Возрождение через <span id="respawn-countdown">3</span> сек...</p>
+        </div>
+
+        <!-- Exo Notification -->
+        <div id="exo-notification" style="display: none; position: absolute; top: 15%; left: 0; width: 100vw; text-align: center; z-index: 9000; pointer-events: none;">
+            <h2 style="font-size: 3rem; color: #ff0055; text-shadow: 0 0 20px #ff0055, 0 0 5px #fff; font-family: var(--font-heading); margin: 0;">ВНИМАНИЕ: ЭКЗОСКЕЛЕТ СБРОШЕН НА АРЕНУ!</h2>
+        </div>
+
+        <div id="ban-screen" style="display: none; position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; background: #5a0000; z-index: 9999; flex-direction: column; justify-content: center; align-items: center; text-align: center; font-family: var(--font-heading);">
+            <h1 style="font-size: 8rem; color: #ff0000; text-shadow: 0 0 30px #000, 0 0 10px #ff0000; margin: 0; letter-spacing: 10px;">ЗАБАНЕН</h1>
+            <p style="font-size: 2rem; color: #ffaa00; text-shadow: 0 0 10px #000; margin-top: 20px;">ПРИЧИНА: СЛИШКОМ ОПАСЕН ДЛЯ СЕРВЕРА</p>
+        </div>
+    </div>
+
+    <!-- Main Game Script -->
+    <script src="game.js?v=8"></script>
+</body>
+</html>
